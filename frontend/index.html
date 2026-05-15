@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YT-RIPPER</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="scanlines"></div>
+  <div class="noise"></div>
+  <header class="header">
+    <div class="logo" onclick="navigate('ripper')">
+      <span class="logo-bracket">[</span><span class="logo-text">YT-RIPPER</span><span class="logo-bracket">]</span>
+    </div>
+    <nav class="nav">
+      <button class="nav-btn active" data-page="ripper" onclick="navigate('ripper')">⬡ RIPPER</button>
+      <button class="nav-btn" data-page="about" onclick="navigate('about')">◈ ABOUT</button>
+    </nav>
+    <div class="header-meta">
+      <span class="badge" id="statusBadge">IDLE</span>
+      <button class="btn-dark-toggle" id="darkToggle" title="Toggle theme">◐</button>
+    </div>
+  </header>
+
+  <main class="main" id="pageRipper">
+    <div class="mode-toggle-wrap">
+      <div class="mode-toggle">
+        <button class="mode-btn active" id="modeVideo" onclick="setMode('video')"><span class="mode-icon">▶</span> VIDEO</button>
+        <button class="mode-btn" id="modePlaylist" onclick="setMode('playlist')"><span class="mode-icon">≡</span> PLAYLIST</button>
+      </div>
+      <div class="mode-hint" id="modeHint">Single video URL — paste and analyze</div>
+    </div>
+
+    <section class="input-section">
+      <div class="input-group">
+        <label class="input-label" id="inputLabel">VIDEO URL</label>
+        <div class="input-row">
+          <div class="url-prefix" id="urlPrefix">▶</div>
+          <input type="text" id="urlInput" class="url-input" placeholder="https://youtube.com/watch?v=..." spellcheck="false" autocomplete="off" />
+          <button class="btn-fetch" id="fetchBtn">
+            <span class="btn-text">ANALYZE</span>
+            <span class="btn-spinner hidden">⟳</span>
+          </button>
+        </div>
+      </div>
+      <div class="playlist-range hidden" id="playlistRange">
+        <label class="input-label">VIDEO RANGE</label>
+        <div class="range-row">
+          <div class="range-field"><span class="range-label">FROM</span><input type="number" id="rangeStart" class="range-input" value="1" min="1" /></div>
+          <div class="range-sep">—</div>
+          <div class="range-field"><span class="range-label">TO</span><input type="number" id="rangeEnd" class="range-input" placeholder="all" min="1" /></div>
+          <span class="range-hint">Leave TO empty to fetch all</span>
+        </div>
+      </div>
+      <div class="quick-actions" id="videoQuickActions">
+        <button class="chip" onclick="pickBest()">⚡ AUTO-BEST</button>
+        <button class="chip" onclick="filterToggle('video')">🎬 VIDEO</button>
+        <button class="chip" onclick="filterToggle('audio')">🔊 AUDIO</button>
+        <button class="chip" onclick="filterToggle('video+audio')">📦 MUXED</button>
+        <button class="chip" onclick="clearFilter()">✕ CLEAR</button>
+      </div>
+    </section>
+
+    <section class="meta-section hidden" id="metaSection">
+      <div class="meta-thumb-wrap"><img id="metaThumb" class="meta-thumb" src="" alt="thumbnail" /></div>
+      <div class="meta-info">
+        <div class="meta-title" id="metaTitle"></div>
+        <div class="meta-details">
+          <span class="meta-tag" id="metaUploader"></span>
+          <span class="meta-tag" id="metaDuration"></span>
+          <span class="meta-tag" id="metaViews"></span>
+          <span class="meta-tag" id="metaCount"></span>
+        </div>
+        <div class="search-bar-wrap">
+          <input type="text" id="searchInput" class="search-input" placeholder="Search formats…" oninput="applyFilters()" />
+        </div>
+      </div>
+    </section>
+
+    <section class="table-section hidden" id="tableSection">
+      <div class="table-header-bar">
+        <span class="table-label">FORMAT MATRIX</span>
+        <span class="table-count" id="tableCount"></span>
+      </div>
+      <div class="table-wrap">
+        <table class="format-table" id="formatTable">
+          <thead>
+            <tr>
+              <th>TYPE</th>
+              <th class="sortable" onclick="sortBy('height')">QUALITY <span class="sort-icon">↕</span></th>
+              <th>ID</th><th>EXT</th>
+              <th class="sortable" onclick="sortBy('codec')">CODEC <span class="sort-icon">↕</span></th>
+              <th>AUDIO</th>
+              <th class="sortable" onclick="sortBy('fps')">FPS <span class="sort-icon">↕</span></th>
+              <th class="sortable" onclick="sortBy('bitrate_raw')">BITRATE <span class="sort-icon">↕</span></th>
+              <th class="sortable" onclick="sortBy('size_mb')">SIZE <span class="sort-icon">↕</span></th>
+              <th>DOWNLOAD</th>
+            </tr>
+          </thead>
+          <tbody id="formatBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="playlist-section hidden" id="playlistSection">
+      <div class="pl-header" id="plHeader">
+        <div class="pl-thumb-wrap"><img id="plThumb" class="pl-thumb" src="" alt="" /></div>
+        <div class="pl-info">
+          <div class="pl-title" id="plTitle"></div>
+          <div class="meta-details">
+            <span class="meta-tag" id="plUploader"></span>
+            <span class="meta-tag" id="plCount"></span>
+          </div>
+          <div class="global-quality-wrap">
+            <label class="input-label">GLOBAL QUALITY FOR ALL VIDEOS</label>
+            <div class="global-quality-row">
+              <select id="globalQuality" class="quality-select">
+                <option value="bestvideo+bestaudio/best">⚡ Best Available</option>
+                <option value="bestvideo[height<=2160]+bestaudio/best">4K (2160p)</option>
+                <option value="bestvideo[height<=1080]+bestaudio/best">1080p</option>
+                <option value="bestvideo[height<=720]+bestaudio/best">720p</option>
+                <option value="bestvideo[height<=480]+bestaudio/best">480p</option>
+                <option value="bestvideo[height<=360]+bestaudio/best">360p</option>
+                <option value="bestaudio/best">🔊 Audio Only</option>
+              </select>
+              <button class="btn-dl-all" id="dlAllBtn" onclick="downloadAll()">↓ DOWNLOAD ALL</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="pl-grid" id="plGrid"></div>
+      <div class="inline-formats hidden" id="inlineFormats">
+        <div class="inline-formats-header">
+          <div class="inline-formats-title" id="inlineFmtTitle"></div>
+          <button class="inline-formats-close" onclick="closeInlineFormats()">✕ CLOSE</button>
+        </div>
+        <div class="inline-loading hidden" id="inlineLoading">
+          <span class="spinner-lg">⟳</span> Fetching formats…
+        </div>
+        <div class="table-wrap" id="inlineFmtTableWrap">
+          <table class="format-table">
+            <thead>
+              <tr>
+                <th>TYPE</th><th>QUALITY</th><th>ID</th><th>EXT</th>
+                <th>CODEC</th><th>AUDIO</th><th>FPS</th><th>BITRATE</th><th>SIZE</th><th>DOWNLOAD</th>
+              </tr>
+            </thead>
+            <tbody id="inlineFmtBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="progress-section hidden" id="progressSection">
+      <div class="progress-header">
+        <span class="progress-label">DOWNLOADING</span>
+        <span class="progress-id" id="progressFormatId"></span>
+        <button class="progress-close" onclick="closeProgress()">✕</button>
+      </div>
+      <div class="progress-bar-wrap"><div class="progress-bar" id="progressBar"></div></div>
+      <div class="progress-stats">
+        <span id="progressPercent">0%</span>
+        <span id="progressSize">— / —</span>
+        <span id="progressSpeed">—</span>
+        <span id="progressEta">ETA —</span>
+      </div>
+      <div class="progress-status" id="progressStatus">Connecting…</div>
+    </section>
+
+    <div class="empty-state" id="emptyState">
+      <div class="empty-glyph">▣</div>
+      <div class="empty-text">PASTE A URL AND HIT ANALYZE</div>
+      <div class="empty-sub">YouTube · Vimeo · TikTok · Twitter/X · and 1000+ sites via yt-dlp</div>
+    </div>
+
+    <div class="error-state hidden" id="errorState">
+      <div class="error-glyph">⚠</div>
+      <div class="error-text" id="errorText">Something went wrong.</div>
+      <button class="btn-retry" onclick="hideError()">DISMISS</button>
+    </div>
+  </main>
+
+  <main class="main hidden" id="pageAbout">
+    <div class="about-wrap">
+      <div class="about-hero">
+        <div class="about-avatar">KM</div>
+        <div class="about-hero-info">
+          <h1 class="about-name">Kiran Mainali</h1>
+          <div class="about-role">BCA Student &amp; Developer</div>
+          <div class="about-tags">
+            <span class="about-tag">🎓 BCA</span>
+            <span class="about-tag">🎵 Music Producer</span>
+            <span class="about-tag">💻 Web Dev</span>
+            <span class="about-tag">🐍 Python</span>
+            <span class="about-tag">🎬 Video Tools</span>
+            <span class="about-tag">🇳🇵 Nepal</span>
+          </div>
+        </div>
+      </div>
+      <div class="about-grid">
+        <div class="about-card">
+          <div class="about-card-icon">◈</div>
+          <div class="about-card-title">Who I Am</div>
+          <div class="about-card-body">I'm Kiran Mainali, a BCA (Bachelor of Computer Applications) student with a passion for building practical, well-designed developer tools. I believe software should expose its full power through clean interfaces — not hide complexity behind dumbed-down dropdowns. YT-RIPPER is a direct expression of that philosophy.</div>
+        </div>
+        <div class="about-card">
+          <div class="about-card-icon">🎵</div>
+          <div class="about-card-title">Music Production</div>
+          <div class="about-card-body">Music production is my creative outlet alongside code. I work on beats, sound design, and audio engineering — which is also why audio format support in this tool gets first-class treatment. The intersection of code and sound is where I feel most at home. There's something meditative about both debugging a build and getting a mix to sit just right.</div>
+        </div>
+        <div class="about-card">
+          <div class="about-card-icon">🛠</div>
+          <div class="about-card-title">This Project</div>
+          <div class="about-card-body">YT-RIPPER was born out of frustration with yt-dlp's CLI when you just want to see all available formats and grab a specific one. The backend uses FastAPI + yt-dlp with a custom normalization engine that transforms messy codec strings (like <code>avc1.4d401f</code>) into clean, sortable data. WebSockets power live download progress with speed and ETA.</div>
+        </div>
+        <div class="about-card">
+          <div class="about-card-icon">⚙</div>
+          <div class="about-card-title">Tech Stack</div>
+          <div class="about-card-body">
+            <div class="tech-list">
+              <div class="tech-item"><span class="tech-dot accent"></span>Python · FastAPI · uvicorn</div>
+              <div class="tech-item"><span class="tech-dot green"></span>yt-dlp · ffmpeg (merging)</div>
+              <div class="tech-item"><span class="tech-dot purple"></span>WebSockets — live progress</div>
+              <div class="tech-item"><span class="tech-dot yellow"></span>Vanilla JS · CSS3 · HTML5</div>
+              <div class="tech-item"><span class="tech-dot orange"></span>JetBrains Mono · Syne fonts</div>
+            </div>
+          </div>
+        </div>
+        <div class="about-card about-card-wide">
+          <div class="about-card-icon">🚀</div>
+          <div class="about-card-title">Features</div>
+          <div class="about-card-body">
+            <div class="features-grid">
+              <div class="feature-item"><span class="feature-check">✓</span>Full format matrix — every format_id exposed</div>
+              <div class="feature-item"><span class="feature-check">✓</span>Playlist downloader with range (e.g. videos 1–5)</div>
+              <div class="feature-item"><span class="feature-check">✓</span>Per-video format inspection inside playlists</div>
+              <div class="feature-item"><span class="feature-check">✓</span>Live WebSocket progress: speed, ETA, MB</div>
+              <div class="feature-item"><span class="feature-check">✓</span>Smart codec normalization engine</div>
+              <div class="feature-item"><span class="feature-check">✓</span>Dark / light mode</div>
+              <div class="feature-item"><span class="feature-check">✓</span>Sort by resolution, bitrate, size, FPS</div>
+              <div class="feature-item"><span class="feature-check">✓</span>1000+ sites via yt-dlp</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="about-contact">
+        <div class="about-contact-label">BUILT WITH ❤ IN NEPAL</div>
+        <div class="about-contact-name">Kiran Mainali · BCA Student · Music Producer · Developer</div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <span>YT-RIPPER · powered by yt-dlp + FastAPI</span>
+    <span>developed by <span class="footer-dev">Kiran Mainali</span></span>
+    <span id="footerFormats"></span>
+  </footer>
+  <script src="/static/app.js"></script>
+</body>
+</html>
